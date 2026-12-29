@@ -1,4 +1,4 @@
-"""iCloud 照片分享連結（share.icloud.com/photos/<代碼>）→ 原檔下載；對方還在上傳時自動等。
+"""iCloud 照片分享連結（share.icloud.com/photos/<代碼>，或分享相簿 photos.icloud.com/shared/album/<代碼>）→ 原檔下載；對方還在上傳時自動等。
 走 CloudKit 公開 API（跟 icloud.com 網頁一樣）：records/resolve 拿匿名 token 與 zone → records/query 列資產 → 原檔下載網址。
 
   python icloud.py https://share.icloud.com/photos/095b8AfRpARzH2_3MbJ0jrsEA -o projects/<案名>/media
@@ -28,7 +28,7 @@ def post(url, body):
 
 
 def token_of(s):
-    m = re.search(r'photos/(?:#)?([A-Za-z0-9_-]{10,})', s)
+    m = re.search(r'(?:photos/(?:#)?|shared/album/)([A-Za-z0-9_-]{10,})', s)   # 也吃 photos.icloud.com/shared/album/<代碼>（分享相簿的新連結）
     return m.group(1) if m else s
 
 
