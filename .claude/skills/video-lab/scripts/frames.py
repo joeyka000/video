@@ -81,14 +81,21 @@ def cmd_chunk(a):
     """內部用：渲一段寫成 mp4（無聲）。"""
     m = load(a.engine)
     n0, n1 = int(round(a.t0 * m.FPS)), int(round(a.t1 * m.FPS))
-    enc = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{m.W}x{m.H}', '-r', str(m.FPS), '-i', '-',
-           '-c:v', 'libx264', '-preset', a.preset, '-crf', str(a.crf), '-pix_fmt', 'yuv420p', a.out]
+    # 引擎有 frame16(t)（uint16 RGB）就送 16-bit：降到 8-bit YUV 的那一步由編碼端做誤差擴散抖色，
+    # 暗部的漸層（尤其色度）不會被量化成一圈一圈。沒有就照舊送 8-bit。
+    deep = hasattr(m, 'frame16')
+    get = m.frame16 if deep else m.frame
+    # RGB→YUV 明確用 BT.709、限幅範圍，並寫進檔頭：不指定時 ffmpeg 用 BT.601 換算，HD 播放器卻當 BT.709 解，顏色會偏一點
+    vf = 'scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int' + (':sws_dither=ed' if deep else '') + ',format=yuv420p'
+    enc = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb48le' if deep else 'rgb24', '-s', f'{m.W}x{m.H}', '-r', str(m.FPS), '-i', '-',
+           '-vf', vf, '-c:v', 'libx264', '-preset', a.preset, '-crf', str(a.crf)] + (['-tune', a.tune] if a.tune else []) + [
+           '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', a.out]
     if a.threads:                                  # 每段一個行程：OpenCV 自己再開多執行緒會互搶核心（4 核跑 4 段時負載到 25）
         import cv2
         cv2.setNumThreads(a.threads)
     pr = subprocess.Popen(enc, stdin=subprocess.PIPE)
     for k in range(n0, n1):
-        pr.stdin.write(m.frame(k / m.FPS).tobytes())
+        pr.stdin.write(get(k / m.FPS).tobytes())
         if (k - n0) % (m.FPS * 3) == 0:
             print(f'[{a.t0:.1f}–{a.t1:.1f}] {k / m.FPS:6.1f}s', flush=True)
     pr.stdin.close()
@@ -111,7 +118,7 @@ def cmd_video(a):
         p = os.path.join(tmp, f'p{i:02d}.mp4')
         parts.append(p)
         procs.append(subprocess.Popen([sys.executable, __file__, '_chunk', a.engine, '-o', p, '--t0', str(cuts[i] / fps),
-                                       '--t1', str(cuts[i + 1] / fps), '--crf', str(a.crf), '--preset', a.preset,
+                                       '--t1', str(cuts[i + 1] / fps), '--crf', str(a.crf), '--preset', a.preset, '--tune', a.tune,
                                        '--threads', str(a.threads if a.threads is not None else (1 if jobs > 1 else 0))]))
     bad = [i for i, pr in enumerate(procs) if pr.wait()]
     if bad:
@@ -219,6 +226,7 @@ def main():
     s.add_argument('--audio')
     s.add_argument('--crf', type=int, default=14)
     s.add_argument('--preset', default='slow', help='x264 preset。粗剪、試渲用 veryfast（編碼快 5 倍以上，檔案大一點）；母帶用 slow')
+    s.add_argument('--tune', default='', help='x264 tune（有顆粒的母帶用 grain：顆粒不會被當雜訊抹掉，檔案會大）')
     s.add_argument('--threads', type=int, default=None, help='每段行程的 OpenCV 執行緒數（預設：多段時 1）')
     s = sp.add_parser('_chunk')
     s.add_argument('engine')
@@ -227,6 +235,7 @@ def main():
     s.add_argument('--t1', type=float, required=True)
     s.add_argument('--crf', type=int, default=14)
     s.add_argument('--preset', default='slow')
+    s.add_argument('--tune', default='')
     s.add_argument('--threads', type=int, default=0)
     s = sp.add_parser('deliver')
     s.add_argument('master')
