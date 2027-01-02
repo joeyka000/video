@@ -30,6 +30,7 @@ description: 日常剪片、程式動畫與 MV／藝術影片工作臺。剪片�
 - `references/anime.md`：日系演出術語對照、實拍動漫化 ffmpeg 做法、風格方向
 - `references/story.md`：剪輯邏輯與概念美感（非 MV 片為主，序列到節奏對 MV 也適用）：概念從題材長出來的三層推導與五題壓力測試、短片五段弧線、序列文法（景別跳兩級、跳接當風格）、剪點五件事（視線、方向、動作、光色、形狀對位）、閱讀時間、入點與依功能選鏡、緩急與對比曲線、節制預算、`flow.py` 的量化門檻、剪輯邏輯自檢
 - `references/finish.md`：高級質感：高級感的三層（影像本身、看不見的精度、節制）、每個鏡頭的處理順序（統一 → 調色 → 光 → 臉 → 對齊 → 合成 → 膠片 → 抖色輸出）、look board 選 look、mood 對照表、seekkit 內建的精度修正與實測數字、光與特效的分寸、字的質感、`finish.py` 門檻、質感自檢
+- `references/webplay.md`：大檔交付的私人播放頁（成品超過 30 MiB 又要單一高畫質檔時）：先問使用者、各管道實測上限（對話 30 MiB、Drive 約 7 MB、頁面素材庫 1 GiB）、母帶 → 串流檔 → 切段上傳 → 組頁面的指令（`webplay_build.py`、`webplay_page.py`、`templates/web_player.html`）、發佈前的檢查
 - `references/masters.md`：向大師學——各國導演（Edgar Wright、Guy Ritchie、Wes Anderson、王家衛、朴贊郁、新海誠、今敏、庵野秀明、渡邊信一郎）與動畫 OP 演出家（山下清悟、石浜真史、湯淺政明、斎藤圭一郎）的手法，每條附原理、我們的做法、不該用的時候；題材→主語言選擇器；本 repo 的使用者回饋教訓（特效升級實拍、不取代實拍）
 - `templates/treatment.md`：treatment（風格聖經）填空範本，12 節，每欄附填寫提示
 - `templates/cuts.csv`：剪點表範本（`bar,beat,src,in,speed,label`），含 12 列範例
