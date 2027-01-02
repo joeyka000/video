@@ -11,6 +11,7 @@ engine.py 約定（Python）：
   python frames.py sheet  engine.py -o sheet.jpg        → 縮圖總覽（每格編號＋秒數）＋ sheet.review.json 評分表
          [--at 0.5,3,7 | --every 1.5 | --n 24] [--cols 6] [--width 270]
   python frames.py video  engine.py -o master.mp4 [--jobs 4] [--from 0 --to 10] [--audio a.wav] [--crf 14]
+  python frames.py video engine.py -o qa/rough.mp4 --preset veryfast       # 粗剪、試渲：編碼快很多；母帶不加（預設 slow）
   python frames.py deliver master.mp4 -o post.mp4 [--max-mb 29] [--grain 3] [--zones 7.2-12:3] [--from 0 --to 43]
                                                         → HEVC 兩段式，壓在上傳上限內（雲端傳檔上限 30 MiB）
          --grain：壓檔前加一層很淡的動態顆粒（ffmpeg noise）。母帶的平滑漸層（片尾收色、暗場）沒有顆粒時用，
@@ -81,7 +82,10 @@ def cmd_chunk(a):
     m = load(a.engine)
     n0, n1 = int(round(a.t0 * m.FPS)), int(round(a.t1 * m.FPS))
     enc = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{m.W}x{m.H}', '-r', str(m.FPS), '-i', '-',
-           '-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf), '-pix_fmt', 'yuv420p', a.out]
+           '-c:v', 'libx264', '-preset', a.preset, '-crf', str(a.crf), '-pix_fmt', 'yuv420p', a.out]
+    if a.threads:                                  # 每段一個行程：OpenCV 自己再開多執行緒會互搶核心（4 核跑 4 段時負載到 25）
+        import cv2
+        cv2.setNumThreads(a.threads)
     pr = subprocess.Popen(enc, stdin=subprocess.PIPE)
     for k in range(n0, n1):
         pr.stdin.write(m.frame(k / m.FPS).tobytes())
@@ -107,7 +111,8 @@ def cmd_video(a):
         p = os.path.join(tmp, f'p{i:02d}.mp4')
         parts.append(p)
         procs.append(subprocess.Popen([sys.executable, __file__, '_chunk', a.engine, '-o', p, '--t0', str(cuts[i] / fps),
-                                       '--t1', str(cuts[i + 1] / fps), '--crf', str(a.crf)]))
+                                       '--t1', str(cuts[i + 1] / fps), '--crf', str(a.crf), '--preset', a.preset,
+                                       '--threads', str(a.threads if a.threads is not None else (1 if jobs > 1 else 0))]))
     bad = [i for i, pr in enumerate(procs) if pr.wait()]
     if bad:
         sys.exit(f'第 {bad} 段失敗；分段檔留在 {tmp}')
@@ -213,12 +218,16 @@ def main():
     s.add_argument('--to', type=float)
     s.add_argument('--audio')
     s.add_argument('--crf', type=int, default=14)
+    s.add_argument('--preset', default='slow', help='x264 preset。粗剪、試渲用 veryfast（編碼快 5 倍以上，檔案大一點）；母帶用 slow')
+    s.add_argument('--threads', type=int, default=None, help='每段行程的 OpenCV 執行緒數（預設：多段時 1）')
     s = sp.add_parser('_chunk')
     s.add_argument('engine')
     s.add_argument('-o', '--out', required=True)
     s.add_argument('--t0', type=float, required=True)
     s.add_argument('--t1', type=float, required=True)
     s.add_argument('--crf', type=int, default=14)
+    s.add_argument('--preset', default='slow')
+    s.add_argument('--threads', type=int, default=0)
     s = sp.add_parser('deliver')
     s.add_argument('master')
     s.add_argument('-o', '--out', required=True)
